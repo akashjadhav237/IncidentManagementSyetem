@@ -1,0 +1,116 @@
+<a class="back-link" [routerLink]="isEdit() ? ['/incidents', id()] : ['/incidents']">
+  <app-icon name="arrow-left" [size]="18" /> {{ isEdit() ? 'Back to incident' : 'Back to incidents' }}
+</a>
+
+<div class="page-header">
+  <div>
+    <h1>{{ isEdit() ? 'Edit incident' : 'Report incident' }}</h1>
+    @if (incident(); as current) {
+      <p class="muted mono">{{ current.incidentNumber }}</p>
+    } @else if (!isEdit()) {
+      <p class="muted">All fields are required.</p>
+    }
+  </div>
+</div>
+
+<section class="card form-card">
+  @if (loading()) {
+    <app-state-message kind="loading" message="Loading form…" />
+  } @else if (loadError(); as error) {
+    @if (notFound()) {
+      <app-state-message kind="empty" [message]="error">
+        <a class="button button-secondary" routerLink="/incidents">Go to all incidents</a>
+      </app-state-message>
+    } @else {
+      <app-state-message kind="error" [message]="error" (retry)="load()" />
+    }
+  } @else {
+    @if (isClosed()) {
+      <div class="alert alert-info" role="status">This incident is closed. Closed incidents cannot be edited.</div>
+    }
+    @if (formError(); as error) {
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="form-grid">
+        <div class="field field-wide">
+          <label for="title">Title</label>
+          <input id="title" type="text" formControlName="title" [attr.maxlength]="limits.titleMaxLength"
+                 [attr.aria-invalid]="!!fieldError('title')" aria-describedby="title-help title-error" />
+          <div class="field-meta">
+            <span id="title-error" class="field-error">{{ fieldError('title') }}</span>
+            <span id="title-help" class="muted small">{{ length('title') }} / {{ limits.titleMaxLength }}</span>
+          </div>
+        </div>
+
+        <div class="field field-wide">
+          <label for="description">Description</label>
+          <textarea id="description" rows="6" formControlName="description" [attr.maxlength]="limits.descriptionMaxLength"
+                    [attr.aria-invalid]="!!fieldError('description')" aria-describedby="description-help description-error"></textarea>
+          <div class="field-meta">
+            <span id="description-error" class="field-error">{{ fieldError('description') }}</span>
+            <span id="description-help" class="muted small">{{ length('description') }} / {{ limits.descriptionMaxLength }}</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="priority">Priority</label>
+          <select id="priority" formControlName="priority" [attr.aria-invalid]="!!fieldError('priority')" aria-describedby="priority-error">
+            <option value="" disabled>Select priority</option>
+            @for (priority of priorities; track priority) {
+              <option [value]="priority">{{ priorityLabels[priority] }}</option>
+            }
+          </select>
+          <span id="priority-error" class="field-error">{{ fieldError('priority') }}</span>
+        </div>
+
+        <div class="field">
+          <label for="categoryId">Category</label>
+          <select id="categoryId" formControlName="categoryId" [attr.aria-invalid]="!!fieldError('categoryId')" aria-describedby="category-error">
+            <option value="" disabled>Select category</option>
+            @for (category of categories(); track category.id) {
+              <option [value]="category.id">{{ category.name }}</option>
+            }
+          </select>
+          <span id="category-error" class="field-error">{{ fieldError('categoryId') }}</span>
+        </div>
+
+        <div class="field">
+          <label for="serviceId">Application service</label>
+          <select id="serviceId" formControlName="serviceId" [attr.aria-invalid]="!!fieldError('serviceId')" aria-describedby="service-error">
+            <option value="" disabled>Select service</option>
+            @for (service of services(); track service.id) {
+              <option [value]="service.id">{{ service.name }}</option>
+            }
+          </select>
+          <span id="service-error" class="field-error">{{ fieldError('serviceId') }}</span>
+        </div>
+
+        <div class="field">
+          <label for="reporterId">Reporter</label>
+          <select id="reporterId" formControlName="reporterId" [attr.aria-invalid]="!!fieldError('reporterId')" aria-describedby="reporter-error reporter-help">
+            <option value="" disabled>Select reporter</option>
+            @for (user of users(); track user.id) {
+              <option [value]="user.id">{{ user.fullName }}</option>
+            }
+          </select>
+          <span id="reporter-error" class="field-error">{{ fieldError('reporterId') }}</span>
+          @if (isEdit()) {
+            <span id="reporter-help" class="muted small">The reporter cannot be changed.</span>
+          } @else {
+            <span id="reporter-help" class="muted small">Defaults to the user you are acting as.</span>
+          }
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a class="button button-secondary" [routerLink]="isEdit() ? ['/incidents', id()] : ['/incidents']">Cancel</a>
+        <button type="submit" class="button button-primary" [disabled]="saving() || isClosed()">
+          @if (saving()) { <span class="spinner spinner-small" aria-hidden="true"></span> Saving… }
+          @else { {{ isEdit() ? 'Save changes' : 'Create incident' }} }
+        </button>
+      </div>
+    </form>
+  }
+</section>

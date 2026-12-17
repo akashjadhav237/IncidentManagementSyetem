@@ -1,0 +1,45 @@
+<div class="page-header">
+  <div>
+    @if (mineOnly()) {
+      <h1>My Incidents</h1>
+      <p class="muted">
+        Incidents assigned to
+        <strong>{{ currentUser.currentUser()?.fullName ?? 'the user you are acting as' }}</strong>.
+        There is no sign-in yet; choose a user in the top bar.
+      </p>
+    } @else {
+      <h1>All Incidents</h1>
+      <p class="muted">Search, filter and open incidents. Newest first (the API has no other sort order).</p>
+    }
+  </div>
+  <div class="page-actions">
+    <a class="button button-primary" routerLink="/incidents/new"><app-icon name="plus" [size]="18" /> Report incident</a>
+  </div>
+</div>
+
+<section class="card">
+  <app-incident-filters [values]="filters()" [categories]="categories()" [services]="services()"
+                        (changed)="applyFilters($event)" (cleared)="clearFilters()" />
+
+  @if (loading()) {
+    <app-state-message kind="loading" message="Loading incidents…" />
+  } @else if (error(); as message) {
+    <app-state-message kind="error" [message]="message" (retry)="reload()" />
+  } @else if (result(); as result) {
+    @if (mineOnly() && !currentUser.currentUserId()) {
+      <app-state-message kind="empty" message="Choose who you are acting as (top bar) to see the incidents assigned to them." />
+    } @else if (result.items.length === 0) {
+      <app-state-message kind="empty" [message]="hasFilters() ? 'No incidents match these filters.' : 'No incidents found.'">
+        @if (hasFilters()) {
+          <button type="button" class="button button-secondary" (click)="clearFilters()">Clear filters</button>
+        }
+      </app-state-message>
+    } @else {
+      <app-incident-table [items]="result.items" />
+    }
+    @if (result.totalCount > 0) {
+      <app-pager [page]="result.page" [pageSize]="result.pageSize" [totalCount]="result.totalCount"
+                 (pageChange)="goToPage($event)" (pageSizeChange)="changePageSize($event)" />
+    }
+  }
+</section>

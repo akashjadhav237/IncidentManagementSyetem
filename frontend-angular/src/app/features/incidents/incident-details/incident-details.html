@@ -1,0 +1,179 @@
+<a class="back-link" routerLink="/incidents"><app-icon name="arrow-left" [size]="18" /> Back to incidents</a>
+
+@if (loading() && !incident()) {
+  <section class="card"><app-state-message kind="loading" message="Loading incident…" /></section>
+} @else if (error(); as message) {
+  <section class="card">
+    @if (notFound()) {
+      <app-state-message kind="empty" message="This incident does not exist or was removed.">
+        <a class="button button-secondary" routerLink="/incidents">Go to all incidents</a>
+      </app-state-message>
+    } @else {
+      <app-state-message kind="error" [message]="message" (retry)="load()" />
+    }
+  </section>
+} @else if (incident(); as incident) {
+  <div class="details-header">
+    <div>
+      <span class="mono muted">{{ incident.incidentNumber }}</span>
+      <h1>{{ incident.title }}</h1>
+      <div class="details-badges">
+        <app-priority-badge [priority]="incident.priority" />
+        <app-status-badge [status]="incident.status" />
+      </div>
+    </div>
+    <div class="page-actions">
+      @if (!isClosed()) {
+        <a class="button button-secondary" [routerLink]="['/incidents', incident.id, 'edit']"><app-icon name="edit" [size]="18" /> Edit</a>
+      }
+      <button type="button" class="button button-secondary" (click)="load()" [disabled]="loading()">
+        <app-icon name="refresh" [size]="18" /> Refresh
+      </button>
+    </div>
+  </div>
+
+  <div class="details-grid">
+    <div class="stack">
+      <section class="card" aria-labelledby="description-heading">
+        <h2 id="description-heading">Description</h2>
+        <p class="description">{{ incident.description }}</p>
+      </section>
+
+      <section class="card" aria-labelledby="comments-heading">
+        <h2 id="comments-heading">Comments ({{ incident.comments.length }})</h2>
+        @if (incident.comments.length === 0) {
+          <app-state-message kind="empty" message="No comments yet." />
+        } @else {
+          <ul class="comment-list">
+            @for (comment of incident.comments; track comment.id) {
+              <li class="comment">
+                <div class="comment-meta">
+                  <strong>{{ comment.authorName ?? 'Unknown user' }}</strong>
+                  <time class="muted small">{{ comment.createdAtUtc | localDate }}</time>
+                </div>
+                <p>{{ comment.text }}</p>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (isClosed()) {
+          <p class="muted small">Closed incidents cannot be commented on.</p>
+        } @else {
+          <form [formGroup]="commentForm" (ngSubmit)="addComment()" class="comment-form" novalidate>
+            <label for="comment-text">Add a comment</label>
+            <textarea id="comment-text" rows="3" formControlName="text" [attr.maxlength]="limits.commentMaxLength"
+                      [attr.aria-invalid]="!!commentError()" aria-describedby="comment-error"></textarea>
+            <div class="field-meta">
+              <span id="comment-error" class="field-error">{{ commentError() }}</span>
+              <span class="muted small">As {{ currentUser.currentUser()?.fullName ?? 'unknown user (choose one in the top bar)' }}</span>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="button button-primary" [disabled]="busy() === 'comment'">
+                {{ busy() === 'comment' ? 'Adding…' : 'Add comment' }}
+              </button>
+            </div>
+          </form>
+        }
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card" aria-labelledby="fields-heading">
+        <h2 id="fields-heading">Details</h2>
+        <dl class="field-list">
+          <dt>Priority</dt><dd>{{ incident.priority | priorityLabel }}</dd>
+          <dt>Status</dt><dd>{{ incident.status }}</dd>
+          <dt>Category</dt><dd>{{ incident.category.name }}</dd>
+          <dt>Service</dt><dd>{{ incident.service.name }}</dd>
+          <dt>Reporter</dt><dd>{{ incident.reporter.fullName }}</dd>
+          <dt>Assignee</dt><dd>{{ incident.assignedTo?.fullName ?? 'Unassigned' }}</dd>
+          <dt>Created</dt><dd>{{ incident.createdAtUtc | localDate }}</dd>
+          <dt>Last updated</dt><dd>{{ incident.updatedAtUtc | localDate }}</dd>
+          <dt>Resolved</dt><dd>{{ incident.resolvedAtUtc | localDate }}</dd>
+          <dt>Closed</dt><dd>{{ incident.closedAtUtc | localDate }}</dd>
+        </dl>
+      </section>
+
+      <section class="card" aria-labelledby="actions-heading">
+        <h2 id="actions-heading">Actions</h2>
+        @if (isClosed()) {
+          <p class="muted">This incident is closed. It can no longer be updated, assigned or commented on.</p>
+        } @else {
+          <form [formGroup]="assignForm" (ngSubmit)="requestAssign()" class="action-form" novalidate>
+            <label for="assignee">Assign to</label>
+            <div class="inline-field">
+              <select id="assignee" formControlName="assigneeId">
+                <option value="" disabled>Select a user</option>
+                @for (user of assignableUsers(); track user.id) {
+                  <option [value]="user.id">{{ user.fullName }}</option>
+                }
+              </select>
+              <button type="submit" class="button button-primary" [disabled]="assignForm.invalid || busy() === 'assign'">
+                {{ busy() === 'assign' ? 'Assigning…' : 'Assign' }}
+              </button>
+            </div>
+          </form>
+
+          <form [formGroup]="statusForm" (ngSubmit)="requestStatusChange()" class="action-form" novalidate>
+            <label for="new-status">Change status</label>
+            <div class="inline-field">
+              <select id="new-status" formControlName="newStatus">
+                <option value="" disabled>Select new status</option>
+                @for (status of nextStatuses(); track status) {
+                  <option [value]="status">{{ status }}</option>
+                }
+              </select>
+              <button type="submit" class="button button-primary" [disabled]="statusForm.invalid || busy() === 'status'">
+                {{ busy() === 'status' ? 'Saving…' : 'Change' }}
+              </button>
+            </div>
+            <label for="status-note" class="label-secondary">Note (optional)</label>
+            <textarea id="status-note" rows="2" formControlName="note" [attr.maxlength]="limits.noteMaxLength"></textarea>
+            @if (!incident.assignedTo && incident.status === 'Open') {
+              <p class="muted small">Assigning an Open incident sets it to Assigned automatically.</p>
+            }
+          </form>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="history-heading">
+        <h2 id="history-heading">History</h2>
+        @if (historyLoading()) {
+          <app-state-message kind="loading" message="Loading history…" />
+        } @else if (historyError(); as message) {
+          <app-state-message kind="error" [message]="message" (retry)="loadHistory()" />
+        } @else if (history().length === 0) {
+          <app-state-message kind="empty" message="No history recorded." />
+        } @else {
+          <ol class="timeline">
+            @for (entry of history(); track entry.id) {
+              <li class="timeline-item">
+                <span class="timeline-dot" aria-hidden="true"></span>
+                <div class="timeline-body">
+                  <div>
+                    <strong>{{ historyLabels[entry.action] }}</strong>
+                    @if (entry.action === 'Created') {
+                      as {{ entry.newValue }}
+                    } @else if (entry.action === 'PriorityChanged') {
+                      : {{ entry.oldValue | priorityLabel }} → {{ entry.newValue | priorityLabel }}
+                    } @else {
+                      : {{ historyValue(entry, entry.oldValue) }} → {{ historyValue(entry, entry.newValue) }}
+                    }
+                  </div>
+                  <div class="muted small">{{ entry.actorName ?? 'System' }} · {{ entry.changedAtUtc | localDate }}</div>
+                  @if (entry.note) {
+                    <p class="timeline-note">{{ entry.note }}</p>
+                  }
+                </div>
+              </li>
+            }
+          </ol>
+        }
+      </section>
+    </div>
+  </div>
+
+  <app-confirm-dialog [open]="pending() !== null" [title]="pending()?.title ?? ''" [message]="pending()?.message ?? ''"
+                      [confirmLabel]="pending()?.confirmLabel ?? 'Confirm'" (confirmed)="confirmPending()" (cancelled)="pending.set(null)" />
+}
