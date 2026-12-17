@@ -1,0 +1,51 @@
+<div class="filters" role="search" aria-label="Filter incidents">
+  <div class="field field-search">
+    <label for="filter-search">Search</label>
+    <input id="filter-search" type="search" placeholder="Incident number or title" autocomplete="off"
+           [value]="searchText()" (input)="onSearch($event)" />
+  </div>
+
+  <div class="field">
+    <label for="filter-status">Status</label>
+    <select id="filter-status" (change)="onSelect('status', $event)">
+      <option value="" [selected]="!values().status">All statuses</option>
+      @for (status of statuses; track status) {
+        <option [value]="status" [selected]="values().status === status">{{ status }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="filter-priority">Priority</label>
+    <select id="filter-priority" (change)="onSelect('priority', $event)">
+      <option value="" [selected]="!values().priority">All priorities</option>
+      @for (priority of priorities; track priority) {
+        <option [value]="priority" [selected]="values().priority === priority">{{ priorityLabels[priority] }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="filter-category">Category</label>
+    <select id="filter-category" (change)="onSelect('categoryId', $event)">
+      <option value="" [selected]="!values().categoryId">All categories</option>
+      @for (category of categories(); track category.id) {
+        <option [value]="category.id" [selected]="values().categoryId === category.id">{{ category.name }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="filter-service">Service</label>
+    <select id="filter-service" (change)="onSelect('serviceId', $event)">
+      <option value="" [selected]="!values().serviceId">All services</option>
+      @for (service of services(); track service.id) {
+        <option [value]="service.id" [selected]="values().serviceId === service.id">{{ service.name }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="field field-action">
+    <button type="button" class="button button-secondary" [disabled]="!hasFilters" (click)="clear()">Clear filters</button>
+  </div>
+</div>

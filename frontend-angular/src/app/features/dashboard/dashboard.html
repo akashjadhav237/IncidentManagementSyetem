@@ -1,0 +1,65 @@
+<div class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="muted">Overview of all incidents.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button button-secondary" routerLink="/incidents">View all incidents</a>
+    <a class="button button-primary" routerLink="/incidents/new"><app-icon name="plus" [size]="18" /> Report incident</a>
+  </div>
+</div>
+
+@if (statsError(); as error) {
+  <section class="card"><app-state-message kind="error" [message]="error" (retry)="load()" /></section>
+} @else {
+  <section class="kpi-grid" aria-label="Incident totals">
+    <app-kpi-card label="Total incidents" [value]="stats()?.total ?? null" accent="primary" link="/incidents" />
+    <app-kpi-card label="Open" [value]="stats()?.byStatus?.Open ?? null" accent="open" link="/incidents" [queryParams]="{ status: 'Open' }" />
+    <app-kpi-card label="In progress" [value]="inProgress()" accent="progress" hint="Assigned + Investigating" />
+    <app-kpi-card label="Critical (P1)" [value]="stats()?.byPriority?.P1Critical ?? null" accent="p1" link="/incidents" [queryParams]="{ priority: 'P1Critical' }" />
+    <app-kpi-card label="Resolved" [value]="stats()?.byStatus?.Resolved ?? null" accent="resolved" link="/incidents" [queryParams]="{ status: 'Resolved' }" />
+  </section>
+
+  <div class="two-column">
+    <section class="card" aria-labelledby="status-heading">
+      <h2 id="status-heading">By status</h2>
+      @if (stats(); as s) {
+        <app-distribution-bars [items]="statusBars()" [total]="s.total" />
+      } @else {
+        <app-state-message kind="loading" message="Loading totals…" />
+      }
+    </section>
+
+    <section class="card" aria-labelledby="priority-heading">
+      <h2 id="priority-heading">By priority</h2>
+      @if (stats(); as s) {
+        <app-distribution-bars [items]="priorityBars()" [total]="s.total" />
+      } @else {
+        <app-state-message kind="loading" message="Loading totals…" />
+      }
+    </section>
+  </div>
+  <p class="muted small">
+    Totals are global: each figure is the <code>totalCount</code> of a filtered <code>GET /api/incidents</code> request
+    (the API has no statistics endpoint).
+  </p>
+}
+
+<section class="card" aria-labelledby="recent-heading">
+  <div class="card-header">
+    <h2 id="recent-heading">Recent incidents</h2>
+    <a routerLink="/incidents">View all</a>
+  </div>
+
+  @if (recentLoading()) {
+    <app-state-message kind="loading" message="Loading recent incidents…" />
+  } @else if (recentError(); as error) {
+    <app-state-message kind="error" [message]="error" (retry)="load()" />
+  } @else if (recent().length === 0) {
+    <app-state-message kind="empty" message="No incidents have been reported yet.">
+      <a class="button button-primary" routerLink="/incidents/new">Report the first incident</a>
+    </app-state-message>
+  } @else {
+    <app-incident-table [items]="recent()" [showActions]="false" />
+  }
+</section>
